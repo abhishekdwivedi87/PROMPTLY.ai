@@ -20,9 +20,6 @@ const LM_STUDIO_MODEL = process.env.LM_STUDIO_MODEL || "local-model";
 const openaiApiKey = process.env.OPENAI_API_KEY;
 const openai = openaiApiKey ? new OpenAI({ apiKey: openaiApiKey }) : null;
 
-console.log("AI provider priority: LM Studio first, OpenAI optional");
-console.log("LM Studio endpoints:", LM_STUDIO_URLS.length ? LM_STUDIO_URLS.join(", ") : "<not configured>");
-
 if (!globalThis.fetch) {
   const fetchModule = await import("node-fetch");
   globalThis.fetch = fetchModule.default;
@@ -45,9 +42,14 @@ mongoose.connect(process.env.MONGO_URI, {
 .catch(err => console.error("❌ MongoDB connection error:", err));
 
 const app = express();
-app.use(cors());
-app.use(express.json());
 
+// ✅ Allow your Vercel frontend domain
+app.use(cors({
+  origin: "https://promptly-ai-kappa.vercel.app", // replace with your actual Vercel URL
+  credentials: true
+}));
+
+app.use(express.json());
 app.use("/api/posts", postRoutes);
 
 // ✅ Ask route
@@ -82,10 +84,8 @@ app.post("/api/ask", async (req, res) => {
         }
 
         lastError = data.error || `LM Studio returned ${response.status}`;
-        console.error("LM Studio request failed", endpoint, response.status, response.statusText, data);
       } catch (err) {
         lastError = err.message || "LM Studio is not reachable.";
-        console.error("LM Studio fetch failed for", endpoint, err);
       }
     }
 
@@ -99,7 +99,6 @@ app.post("/api/ask", async (req, res) => {
         const choice = aiResponse.choices?.[0];
         answer = choice?.message?.content || choice?.text || "No answer returned from OpenAI.";
       } catch (openaiErr) {
-        console.error("OpenAI error:", openaiErr);
         answer = "AI service unavailable.";
       }
     }
@@ -116,7 +115,6 @@ app.post("/api/ask", async (req, res) => {
 
     res.json({ answer });
   } catch (err) {
-    console.error("AI request failed:", err);
     res.status(500).json({ error: err.message || "AI request failed." });
   }
 });
@@ -127,7 +125,6 @@ app.get("/api/history", async (req, res) => {
     const history = await Chat.find().sort({ timestamp: -1 });
     res.json(history);
   } catch (err) {
-    console.error("History error:", err);
     res.status(500).json({ error: "Unable to load chat history" });
   }
 });
@@ -137,7 +134,6 @@ app.delete("/api/history", async (req, res) => {
     await Chat.deleteMany({});
     res.json({ message: "Chat history cleared" });
   } catch (err) {
-    console.error("Error clearing history:", err);
     res.status(500).json({ error: "Could not clear history" });
   }
 });
@@ -177,4 +173,6 @@ app.get("/", (req, res) => {
   res.send("🚀 Backend is running successfully!");
 });
 
-app.listen(5000, () => console.log("🚀 Server running on port 5000"));
+// ✅ Use dynamic port for Render
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
