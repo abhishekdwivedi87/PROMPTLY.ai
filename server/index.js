@@ -50,7 +50,7 @@ app.use(express.json());
 
 app.use("/api/posts", postRoutes);
 
-// ✅ Ask route: LM Studio first, OpenAI optional
+// ✅ Ask route
 app.post("/api/ask", async (req, res) => {
   try {
     const { question } = req.body;
@@ -104,12 +104,10 @@ app.post("/api/ask", async (req, res) => {
       }
     }
 
-    // If still no answer, return LM Studio error
     if (!answer) {
       answer = lastError;
     }
 
-    // Save to history
     try {
       await Chat.create({ question, answer });
     } catch (dbErr) {
@@ -172,6 +170,11 @@ app.post("/api/login", async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: "Login failed", details: err });
   }
+});
+
+// ✅ Root route for browser check
+app.get("/", (req, res) => {
+  res.send("🚀 Backend is running successfully!");
 });
 
 app.listen(5000, () => console.log("🚀 Server running on port 5000"));
