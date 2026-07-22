@@ -5,6 +5,9 @@ import { FaHistory, FaCommentDots, FaTrash, FaDownload, FaPalette } from "react-
 import AuthPage from "./AuthPage";     // ✅ Login form
 import SignupPage from "./SignupPage"; // ✅ Signup form
 
+// ✅ Use environment variable for backend
+const API_BASE = process.env.REACT_APP_BACKEND_URL;
+
 function App() {
   const [token, setToken] = useState(localStorage.getItem("token"));
   const [showSignup, setShowSignup] = useState(false);
@@ -42,7 +45,7 @@ function App() {
         return;
       }
 
-      const response = await fetch("/api/ask", {
+      const response = await fetch(`${API_BASE}/api/ask`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -55,7 +58,6 @@ function App() {
       if (!response.ok) {
         setAnswer(data.error || "Sorry, I couldn't get an answer right now.");
       } else {
-        // ✅ Always convert to string
         setAnswer(typeof data.answer === "object" ? JSON.stringify(data.answer) : String(data.answer));
       }
       fetchHistory();
@@ -69,7 +71,7 @@ function App() {
 
   const fetchHistory = async () => {
     try {
-      const response = await fetch("/api/history", {
+      const response = await fetch(`${API_BASE}/api/history`, {
         method: "GET",
         headers: { "Authorization": `Bearer ${token}` }
       });
@@ -138,7 +140,7 @@ function App() {
 
         <button 
           onClick={async () => {
-            await fetch("/api/history", {
+            await fetch(`${API_BASE}/api/history`, {
               method: "DELETE",
               headers: { "Authorization": `Bearer ${token}` }
             });
