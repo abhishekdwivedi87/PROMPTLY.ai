@@ -1,23 +1,31 @@
 import React, { useState } from "react";
 import "./Auth.css";
 
+
+const API_BASE = process.env.REACT_APP_BACKEND_URL;
+
 function AuthPage({ setToken }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const loginUser = async () => {
-    const res = await fetch("http://localhost:5000/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password })
-    });
+    try {
+      const res = await fetch(`${API_BASE}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
 
-    const data = await res.json();
-    if (data.token) {
-      localStorage.setItem("token", data.token); // save token
-      setToken(data.token); // update App state
-    } else {
-      alert("Login failed: " + data.error);
+      const data = await res.json();
+      if (res.ok && data.token) {
+        localStorage.setItem("token", data.token); // save token
+        setToken(data.token); // update App state
+      } else {
+        alert("Login failed: " + (data.error || "Unknown error"));
+      }
+    } catch (err) {
+      console.error("Login error:", err);
+      alert("Unable to connect to server. Please try again later.");
     }
   };
 
@@ -27,11 +35,13 @@ function AuthPage({ setToken }) {
       <input
         type="email"
         placeholder="Email"
+        value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
       <input
         type="password"
         placeholder="Password"
+        value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
       <button onClick={loginUser}>Login</button>
