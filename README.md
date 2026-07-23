@@ -30,3 +30,10 @@ Users can sign up, log in, ask questions to an AI model, view history, export ch
    git clone https://github.com/
 abhishekdwivedi87/promptly-ai.git
    cd promptly-ai
+
+
+   LIVE DEMO LINKS:
+   *BACKEND:https://promptly-ai-n1x7.onrender.com
+   *FRONTEND:https://promptly-ai-kappa.vercel.app/
+
+   “Note: AI responses are disabled in the live demo due to API billing restrictions. All authentication, chat history, and deployment features work as expected.”
