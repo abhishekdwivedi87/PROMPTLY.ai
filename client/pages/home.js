@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import API from "../api";
-import PostCard from "../components/PostCard";
+import PostCard from "../src/components/PostCard";
 
 const Home = () => {
   const [posts, setPosts] = useState([]);

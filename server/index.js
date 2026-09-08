@@ -7,18 +7,7 @@ dotenv.config();
 import mongoose from "mongoose";
 import express from "express";
 import cors from "cors";
-import OpenAI from "openai";
-import postRoutes from "./post.js";
-
-const LM_STUDIO_URLS = [
-  process.env.LM_STUDIO_URL,
-  "http://127.0.0.1:1234/v1/chat/completions",
-  "http://localhost:1234/v1/chat/completions",
-].filter(Boolean);
-
-const LM_STUDIO_MODEL = process.env.LM_STUDIO_MODEL || "local-model";
-const openaiApiKey = process.env.OPENAI_API_KEY;
-const openai = openaiApiKey ? new OpenAI({ apiKey: openaiApiKey }) : null;
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 if (!globalThis.fetch) {
   const fetchModule = await import("node-fetch");
@@ -45,14 +34,16 @@ const app = express();
 
 // ✅ Allow your Vercel frontend domain
 app.use(cors({
-  origin: "https://promptly-ai-kappa.vercel.app", // replace with your actual Vercel URL
+  origin: "https://promptly-ai-kappa.vercel.app/", // replace with your actual Vercel URL
   credentials: true
 }));
 
 app.use(express.json());
-app.use("/api/posts", postRoutes);
 
-// ✅ Ask route
+// ✅ Initialize Gemini
+const genAI = process.env.GEMINI_API_KEY ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY) : null;
+
+// ✅ Ask route (Gemini API)
 app.post("/api/ask", async (req, res) => {
   try {
     const { question } = req.body;
@@ -61,52 +52,23 @@ app.post("/api/ask", async (req, res) => {
     }
 
     let answer = "";
-    let lastError = "LM Studio is not reachable. Start LM Studio server.";
 
-    // Try LM Studio first
-    for (const endpoint of LM_STUDIO_URLS) {
+    if (genAI) {
       try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: LM_STUDIO_MODEL,
-            messages: [{ role: "user", content: question }],
-          }),
-        });
-
-        const data = await response.json();
-
-        if (response.ok && data.choices && data.choices.length > 0) {
-          const choice = data.choices[0];
-          answer = choice?.message?.content || choice?.text || "No answer received from LM Studio.";
-          break;
-        }
-
-        lastError = data.error || `LM Studio returned ${response.status}`;
+        // 🔹 Use a supported model
+        const model = genAI.getGenerativeModel({ model: "gemini-3.6-flash" });
+        
+        const result = await model.generateContent(question);
+        answer = result.response.text();
       } catch (err) {
-        lastError = err.message || "LM Studio is not reachable.";
+        console.error("Gemini error:", err.message);
+        answer = "⚠️ Gemini API request failed.";
       }
+    } else {
+      answer = "⚠️ Gemini API key not configured.";
     }
 
-    // If LM Studio fails, try OpenAI (optional)
-    if (!answer && openai) {
-      try {
-        const aiResponse = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
-          messages: [{ role: "user", content: question }],
-        });
-        const choice = aiResponse.choices?.[0];
-        answer = choice?.message?.content || choice?.text || "No answer returned from OpenAI.";
-      } catch (openaiErr) {
-        answer = "AI service unavailable.";
-      }
-    }
-
-    if (!answer) {
-      answer = lastError;
-    }
-
+    // Save to history
     try {
       await Chat.create({ question, answer });
     } catch (dbErr) {
@@ -173,6 +135,6 @@ app.get("/", (req, res) => {
   res.send("🚀 Backend is running successfully!");
 });
 
-// ✅ Use dynamic port for Render
+// ✅ Use dynamic port for local/Render
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
